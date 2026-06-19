@@ -1,0 +1,63 @@
+version: '3.8'
+
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    container_name: edc-flow-backend
+    ports:
+      - "8080:8080"
+    environment:
+      SPRING_APPLICATION_NAME: edc-flow-backend
+      SERVER_SERVLET_CONTEXT_PATH: /backend
+      LOGGING_LEVEL_COM_EXAMPLE_EDCFLOW: DEBUG
+    networks:
+      - edc-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/backend/api/v1/edc/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile.frontend
+    container_name: edc-flow-frontend
+    ports:
+      - "3000:3000"
+    depends_on:
+      backend:
+        condition: service_healthy
+    environment:
+      VITE_API_BASE_URL: http://backend:8080/backend/api/v1/edc
+    networks:
+      - edc-network
+
+  # Optional: Mock Provider EDC (for testing without real EDC)
+  provider-mock:
+    image: nginx:alpine
+    container_name: edc-provider-mock
+    ports:
+      - "8181:80"
+    volumes:
+      - ./mock-provider.conf:/etc/nginx/conf.d/default.conf:readonly
+    networks:
+      - edc-network
+
+  # Optional: Mock Consumer EDC (for testing without real EDC)
+  consumer-mock:
+    image: nginx:alpine
+    container_name: edc-consumer-mock
+    ports:
+      - "9191:80"
+    volumes:
+      - ./mock-consumer.conf:/etc/nginx/conf.d/default.conf:readonly
+    networks:
+      - edc-network
+
+networks:
+  edc-network:
+    driver: bridge
